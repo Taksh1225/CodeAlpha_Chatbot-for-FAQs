@@ -1,0 +1,22 @@
+from chatbot import FAQChatbot
+
+def main():
+    # Initialize the chatbot with the FAQ data
+    bot = FAQChatbot("faqs.json")
+    
+    print("==================================================")
+    print("🤖 FAQ Chatbot Initialized! Type 'exit' to quit.")
+    print("==================================================")
+    
+    while True:
+        user_input = input("\nYou: ")
+        if user_input.lower().strip() == 'exit':
+            print("Chatbot: Goodbye! Have a great day.")
+            break
+            
+        # Get response from chatbot
+        response = bot.get_best_response(user_input)
+        print(f"Chatbot: {response}")
+
+if __name__ == "__main__":
+    main()

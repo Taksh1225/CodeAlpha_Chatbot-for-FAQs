@@ -1,0 +1,62 @@
+import json
+import spacy
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
+
+# Load the small English spaCy model
+try:
+    nlp = spacy.load("en_core_web_sm")
+except OSError:
+    import os
+    print("Downloading spaCy language model...")
+    os.system("python -m spacy download en_core_web_sm")
+    nlp = spacy.load("en_core_web_sm")
+
+class FAQChatbot:
+    def __init__(self, faq_file_path):
+        self.faqs = self.load_faqs(faq_file_path)
+        self.faq_questions = [faq["question"] for faq in self.faqs]
+        
+        # Preprocess all FAQ questions for vectorization
+        self.cleaned_questions = [self.preprocess_text(q) for q in self.faq_questions]
+        
+        # Initialize TF-IDF Vectorizer
+        self.vectorizer = TfidfVectorizer()
+        self.tfidf_matrix = self.vectorizer.fit_transform(self.cleaned_questions)
+
+    def load_faqs(self, path):
+        """Loads FAQs from a JSON file."""
+        with open(path, 'r', encoding='utf-8') as file:
+            return json.load(file)
+
+    def preprocess_text(self, text):
+        """Tokenizes, cleans (removes stopwords/punctuation), and lemmatizes text."""
+        doc = nlp(text.lower())
+        tokens = [
+            token.lemma_ for token in doc 
+            if not token.is_stop and not token.is_punct and token.text.strip()
+        ]
+        return " ".join(tokens)
+
+    def get_best_response(self, user_query, threshold=0.3):
+        """Matches user query with the best FAQ using Cosine Similarity."""
+        cleaned_query = self.preprocess_text(user_query)
+        
+        if not cleaned_query.strip():
+            return "I'm sorry, I didn't quite catch that. Could you rephrase your question?"
+
+        # Transform user query to its TF-IDF vector representation
+        query_vector = self.vectorizer.transform([cleaned_query])
+        
+        # Calculate cosine similarity against all FAQ vectors
+        similarity_scores = cosine_similarity(query_vector, self.tfidf_matrix).flatten()
+        
+        # Find the index of the highest score
+        best_match_idx = similarity_scores.argmax()
+        highest_score = similarity_scores[best_match_idx]
+        
+        # Return answer if it passes the confidence threshold
+        if highest_score >= threshold:
+            return self.faqs[best_match_idx]["answer"]
+        else:
+            return "I'm sorry, I couldn't find a definitive answer to that. Can you try asking differently?"
